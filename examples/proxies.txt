@@ -1,0 +1,6 @@
+# One proxy per line, any of:
+#   host:port:user:pass
+#   user:pass@host:port
+#   http://user:pass@host:port      socks5://user:pass@host:port
+# Accounts are paired two per proxy, in file order. Real file: secrets/proxies.txt (gitignored).
+203.0.113.10:8000:proxyuser:proxypass

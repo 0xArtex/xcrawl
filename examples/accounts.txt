@@ -1,0 +1,6 @@
+# One account per line. Field order does not matter; ':' '|' or ';' as separator.
+# Required: username and auth_token (40 hex chars). Strongly wanted: ct0, email + email password, 2FA secret.
+# Real files go in secrets/accounts.txt (gitignored), never in chat or in git.
+#
+# username:password:email:email_password:auth_token:ct0:2fa_secret
+someuser:Passw0rd:someuser@mail.com:MailPass1:0123456789abcdef0123456789abcdef01234567:<ct0 hex>:JBSWY3DPEHPK3PXP

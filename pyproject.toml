@@ -1,0 +1,25 @@
+[project]
+name = "xcrawl"
+version = "0.1.0"
+description = "Self-hosted X/Twitter data layer: an account pool behind proxies, a read API, and a live tracker with contract-address detection"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+  # pinned: an engine upgrade is a deliberate step, tested against the pool before it ships
+  "twscrape[curl]==0.20.1",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "aiosqlite>=0.20",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
