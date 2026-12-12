@@ -1,146 +1,185 @@
 # xcrawl
 
-Your own X (Twitter) data layer. A pool of X accounts behind static proxies gives you:
+xcrawl lets you read X (Twitter) through your own pool of X accounts instead of a paid API. It is for people who
+want to see what certain X accounts post the moment they post it, without paying per request. It never posts,
+likes or sends DMs. It gives you:
 
-- **a read API**: profiles, timelines, posts, search, followers, lists. Under `/twitter/` it uses twitterapi.io's paths
-  and field names, so a client written for that service switches by base URL and key.
-- **a live tracker**: new posts of the accounts you track arrive in 2 to 4 seconds, with contract addresses and
-  `$TICKERS` already detected, on a websocket and in a stored feed.
-- **a following tracker**: an alert when a watched account starts following someone.
+- **A live tracker:** new posts from the accounts you track show up within seconds, with crypto contract
+  addresses and `$TICKERS` already picked out.
+- **Follow alerts:** see when a tracked account starts following someone.
+- **A read API:** profiles, posts, search, followers and lists, in the same format as twitterapi.io (a paid X
+  data service), so code written for it works here too.
 
-No credits and no third party in between. It only reads: nothing here posts, likes or DMs.
+![The xcrawl viewer: live cards for new posts and new follows of tracked accounts](docs/demo.gif)
 
-![xcrawl on seed data: the pool, the tracked accounts and the feed with detected contract addresses](docs/demo.gif)
+## Try it in 2 minutes (no X account needed)
 
-*Recorded on seed data (invented accounts and posts). Try it yourself, without any X account:*
+You type the commands below in a terminal, the window where you run commands (Terminal on macOS and Linux,
+PowerShell on Windows). First install uv, the tool that installs and runs xcrawl:
 
 ```bash
+# macOS or Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Close the terminal and open a new one, so it finds uv. Then download xcrawl (this needs git), install what it
+needs, and start the demo:
+
+```bash
+git clone https://github.com/0xArtex/xcrawl
+cd xcrawl
 uv sync
-uv run python examples/seed_demo.py     # fills demo-data/ and prints the next three commands
+uv run python examples/demo.py
 ```
 
-## What you need
+Open http://127.0.0.1:8790 in your browser: invented accounts and posts, with new cards arriving live. Press
+Ctrl+C in the terminal to stop it.
 
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/), on a machine that stays on (a small Linux server is enough).
-- X accounts that come with their login cookies (step 1).
-- Static proxies, one for every one or two accounts (step 2).
+## Set it up for real
 
-## Set it up
+Run every command from inside the `xcrawl` folder: xcrawl keeps its data there, in a folder named `data`.
 
-### 1. Get X accounts
+### Step 1: Buy X accounts
 
-Buy them from a marketplace that lists X accounts, for example [accsmarket.com](https://accsmarket.com/en/catalog/twitter),
-or use accounts you already own. What matters is what comes with each account:
+Buy them on a marketplace that lists X accounts, for example
+[accsmarket.com](https://accsmarket.com/en/catalog/twitter), or use your own. In a listing, look for:
 
-| Field | Needed? | Why |
-|---|---|---|
-| `auth_token` (40 hex characters) | **required** | the login cookie. xcrawl never logs in with a password: that is the step X bans for |
-| `ct0` | wanted | the second cookie; fetched once through the proxy if missing |
-| 2FA secret, email and its password | wanted | to unlock an account by hand when X locks it |
+- **The token (`auth_token`) or cookies included. This is a must.** A cookie is a small code a website keeps in
+  your browser to remember you are logged in; `auth_token` is X's. xcrawl logs in with it, never with a password.
+- **Aged accounts** (made long ago): they last longer than new ones.
+- **Nice to have:** `ct0` (a second cookie), the 2FA key, the email and its password. With those you can unlock
+  an account by hand if X locks it.
 
-So pick listings that say the token or cookies are included. Aged accounts last longer than fresh ones. Buy a small
-batch first: sellers' quality varies a lot, and one batch we bought was 11 of 12 suspended on arrival.
+Buy a few first and test them (Step 5): quality varies a lot between sellers, and the authors once received a
+batch where 11 of 12 were already suspended. Start with about 5: 2 for tracking and 3 for lookups (Step 4).
 
-### 2. Get proxies
+### Step 2: Buy proxies
 
-Each account must always come from the same IP, so buy **static** proxies (also sold as dedicated, ISP or datacenter
-IPv4), HTTP or SOCKS5, with a username and password. Not rotating or per-request residential ones: an account whose IP
-changes on every read gets locked.
+A proxy is a computer your requests pass through, so X sees its internet address (IP) instead of yours. Each
+account should always appear from the same address, and a proxy gives it one.
 
-- Plan one proxy per lookup account and one per two tracker or follows accounts (the defaults), and keep a proxy
-  file per role so the roles do not share an IP.
-- Note when the order ends and renew before it does: when our tracker's proxies lapsed, it was blind until they were
-  renewed.
+- Buy **static** proxies (sold as static, dedicated, ISP or datacenter IPv4), HTTP or SOCKS5, with a username
+  and password. Not rotating ones: they keep changing address.
+- How many: one per lookup account and one per two tracker accounts. For the 5 accounts above, that is 4.
+- Write down when they expire and renew them in time. When they lapse, the tracker goes blind.
 
-### 3. Put both in files
+### Step 3: Put them in files
 
-`secrets/` is gitignored. One account per line and one proxy per line; the formats are in [`examples/`](examples).
+Make a folder named `secrets` with `mkdir secrets` (git ignores it, so it stays private). In it, make four plain
+text files: `tracker.txt` and `tracker-proxies.txt` for the tracker accounts and their proxies, `lookup.txt` and
+`lookup-proxies.txt` for the lookup accounts and theirs. Put one account or one proxy per line, like this (fake
+values):
 
 ```
-# secrets/accounts.txt  (any field order; ':' '|' or ';' between fields)
-username:password:email:email_password:auth_token:ct0:2fa_secret
-
-# secrets/proxies.txt
-host:port:user:pass
+myxuser:Passw0rd:myxuser@example.com:MailPass1:0123456789abcdef0123456789abcdef01234567:fedcba9876543210fedcba9876543210fedcba9876543210:JBSWY3DPEHPK3PXP
+proxy.example.com:8000:proxyuser:proxypass
 ```
 
-Fields are recognised by their shape, so most sellers' lines work as they are delivered, including a base64 cookie
-jar at the end of a line and a proxy seller's CSV export.
+That account line is username, password, email, email password, `auth_token` (40 characters), `ct0`, 2FA key;
+only the username and `auth_token` are required. Put the username first; xcrawl recognises the rest by their
+shape, in any order (keep the email's password right after the email), with `:` `|` or `;` between them, so
+most sellers' lines work as they are. For a SOCKS5 proxy, write `socks5://user:pass@host:port`.
 
-### 4. Import them, each into a role
+### Step 4: Import them
 
-| Role | What it does | Start with |
-|---|---|---|
-| `lookup` | answers the API's reads, paced like a person (about 9-10 reads an hour each) | 3 or more |
-| `tracker` | watches the accounts you track: follows them with notifications on and keeps X lists of them | 2 or more |
-| `follows` | polls following counters for the following tracker | 3, only if you want it |
+Each account gets one job, called its role:
+
+- **tracker** watches the accounts you track. It follows them and puts them on X lists: that is how it is fast.
+- **lookup** answers profile, post and search requests, slowly on purpose so X does not ban it.
 
 ```bash
-uv sync
-uv run python -m xcrawl import secrets/lookup.txt  secrets/lookup-proxies.txt                    # lookup, 1 per IP
-uv run python -m xcrawl import secrets/tracker.txt secrets/tracker-proxies.txt --role tracker    # 2 per IP
-uv run python -m xcrawl import secrets/follows.txt secrets/follows-proxies.txt --role follows    # 2 per IP
-
-uv run python -m xcrawl check     # logs in as each account through its own proxy: who is alive
-uv run python -m xcrawl pool      # role, requests made, asleep or awake
-uv run python -m xcrawl role lookup some_account     # move an account to another role
+uv run python -m xcrawl import secrets/tracker.txt secrets/tracker-proxies.txt --role tracker
+uv run python -m xcrawl import secrets/lookup.txt secrets/lookup-proxies.txt --role lookup
 ```
 
-An account already in the pool is skipped on import, so importing a whole file again never changes a role.
+You should see: a line like `2 new accounts (0 rejected), 1 proxies, role tracker, 2 per IP`, then one line
+starting with `+` per account. A line it cannot read shows as `accounts line N: ...`; with too few proxies it
+stops with an error whose last line says how many it needs. Importing a file again is safe: accounts it already
+has are skipped.
 
-### 5. Run it
+An optional third role, `follows`, powers the follow alerts: import those accounts with `--role follows` (see
+[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
+
+### Step 5: Check they work
 
 ```bash
-export XCRAWL_TOKEN=$(openssl rand -hex 24)     # the owner's token: keep it
-uv run python -m xcrawl serve                   # API + trackers on 127.0.0.1:8788
+uv run python -m xcrawl check
+uv run python -m xcrawl pool
 ```
+
+`check` logs in as each account through its own proxy. You should see one line per account: `OK` means X
+accepted it, `BAD` means X refused it (X's answer follows), `ERR` means the request failed (the error follows).
+`pool` lists each account with its role and whether it is asleep (lookup accounts sleep part of each day).
+
+### Step 6: Start xcrawl
+
+Choose a token: a long password you make up (not the X token from Step 1). It protects your xcrawl. Set it and
+start the server, then leave this terminal open (closing it forgets the token). The server runs the API and the
+live tracker at http://127.0.0.1:8788, reachable from this computer only. Ctrl+C stops it.
 
 ```bash
-x() { curl -s -H "X-API-Key: $XCRAWL_TOKEN" "http://127.0.0.1:8788$1"; }
-
-x "/twitter/user/info?userName=solana"                       # a profile, twitterapi.io's shape
-x "/user/solana/tweets?limit=20"                             # latest posts, each with detect: {cas, tickers}
-
-curl -s -X POST -H "X-API-Key: $XCRAWL_TOKEN" -H "content-type: application/json" \
-     -d '{"handles": ["solana"]}' http://127.0.0.1:8788/tracked      # track an account
-x "/feed?only_ca=1"                                          # tracked accounts' posts that carry a contract address
-# live: a websocket at ws://127.0.0.1:8788/stream?token=$XCRAWL_TOKEN sends {"type": "post", ...}
-x "/health"                                                  # pool, tracker lag, what is failing
+# macOS or Linux
+export XCRAWL_TOKEN="pick-a-long-password-here"
+uv run python -m xcrawl serve
+```
+```powershell
+# Windows (PowerShell)
+$env:XCRAWL_TOKEN = "pick-a-long-password-here"
+uv run python -m xcrawl serve
 ```
 
-### 6. Hand out keys
+### Step 7: Open the viewer and track your first account
 
-Scripts and agents get their own key, with a daily quota, instead of the owner's token:
+Open a second terminal, go to the `xcrawl` folder, set the same token there (on Windows, the PowerShell way from
+Step 6) and start the viewer:
 
 ```bash
-uv run python -m xcrawl keys add my-agent                           # 300 reads a day, printed once
-uv run python -m xcrawl keys add my-service --kind service --quota none
-uv run python -m xcrawl keys list
+cd xcrawl
+export XCRAWL_TOKEN="pick-a-long-password-here"
+uv run python examples/viewer.py
 ```
 
-To reach it from other machines, [`deploy/nginx-xcrawl-api.conf`](deploy/nginx-xcrawl-api.conf) puts TLS and a rate
-limit in front and keeps the tracker's routes local.
+Open http://127.0.0.1:8790. The button with the people count opens the tracked list: use "Add @handle" there to
+start tracking an account. Each account has two switches: **posts** (its new posts arrive as cards) and
+**follows** (follow alerts, which need the `follows` accounts from Step 4).
 
-## What to expect
+### Step 8 (optional): Use the API
 
-- **Accounts die.** X suspends and locks pool accounts; plan to replace them. Our lookup accounts lasted about two
-  months. xcrawl retires a dead account by itself and `/health` says what is failing.
-- **Writes are what get accounts locked.** The tracker follows the accounts you track and adds them to X lists. If
-  your tracker accounts get locked, set `XCRAWL_READ_ONLY=1`: it then only reads, and an account not yet on a list
-  is read from its own timeline, which is slower.
-- **Lookups are slow on purpose.** A lookup account that reads like a script is gone in days. With no account free
-  the API answers `503` with `Retry-After`, never "not found".
+Your own scripts can read X through xcrawl too, with your token in the `X-API-Key` header. These three read the
+profile of @X, your tracked accounts' posts that contain a contract address, and how the accounts are doing:
+
+```bash
+curl -s -H "X-API-Key: $XCRAWL_TOKEN" "http://127.0.0.1:8788/twitter/user/info?userName=X"
+curl -s -H "X-API-Key: $XCRAWL_TOKEN" "http://127.0.0.1:8788/feed?only_ca=1"
+curl -s -H "X-API-Key: $XCRAWL_TOKEN" "http://127.0.0.1:8788/health"
+```
+
+In PowerShell, write `curl.exe` instead of `curl` and `$env:XCRAWL_TOKEN` instead of `$XCRAWL_TOKEN`. To give a
+script its own key, run `uv run python -m xcrawl keys add my-script`: you should see the key once, after
+`my-script (agent, quota 300/day):`. Save it. Every route is in [docs/API.md](docs/API.md).
+
+## Good to know
+
+- **Accounts wear out.** X suspends or locks them sooner or later, so plan to replace them. The authors' lookup
+  accounts lasted about two months.
+- **Tracker accounts keep getting locked?** Following accounts and putting them on X lists is what X locks them
+  for. Stop the server, run `export XCRAWL_READ_ONLY=1` (PowerShell: `$env:XCRAWL_READ_ONLY = "1"`) and start
+  it again: the tracker then only reads, and accounts that are not on a list yet are read more slowly.
+- **A `503` answer with `Retry-After`** means no account is free right now. Wait that many seconds and retry.
+- **Keep it on a computer that stays on**, such as a small Linux server.
 
 ## More
 
-- [`docs/API.md`](docs/API.md): every route, object, quota and error.
-- [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md): how the tracker is fast, lookup pacing, saved media, older posts.
-- [`docs/SETTINGS.md`](docs/SETTINGS.md): every `XCRAWL_*` setting and its default.
+- [docs/API.md](docs/API.md): every API route, quota and error.
+- [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md): the roles, lookup pacing, follow alerts, saved media, older posts.
+- [docs/SETTINGS.md](docs/SETTINGS.md): every setting and its default.
 - Tests: `uv run --group dev pytest -q`
+- Built on [twscrape](https://github.com/vladkens/twscrape) (MIT).
 
-Built on [twscrape](https://github.com/vladkens/twscrape) (MIT), pinned and patched in `xcrawl/twpatch.py`.
+Reading X with automated tools and bought accounts is against X's terms of service: use this at your own risk.
 
-Automated reads and bought accounts are against X's terms of service. You run this at your own risk and are
-responsible for how you use it.
-
-[MIT](LICENSE)
+License: [MIT](LICENSE)
