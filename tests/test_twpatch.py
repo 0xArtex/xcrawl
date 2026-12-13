@@ -9,7 +9,7 @@ from twscrape.xclid import XClIdAccountError, XClIdGen, XClIdParseError
 
 from xcrawl import engine, twpatch
 
-OP, BOT, FAN = "1964325334461140993", "2104000000000000001", "2073217814090170368"
+OP, BOT, FAN = "1900000000000000011", "2104000000000000001", "1900000000000000013"
 
 
 @pytest.fixture(autouse=True)
@@ -47,25 +47,25 @@ def timeline(*tweets):
 
 def test_operator_posts_survive_their_bots_label(dumps):
     # the 2026-10-17 page: a tracked account retweets the operator, then the bot posts
-    op, bot, fan = user(OP, "galt", "0xgalt"), user(BOT, "Larpcheck", "Larpcheckbot", (OP, "0xgalt")), user(FAN, "fan", "provecoinlaunch")
-    orig = tweet("2111140391059660803", op, "Larpcheck: @fomo users")
-    rt = tweet("2111248185574482208", fan, "RT @0xgalt: Larpcheck: @fomo users", retweeted_status_result={"result": orig})
-    page = timeline(tweet("2111140391059660800", op, "gm"), rt, tweet("2111221228124229701", bot, "larp check"))
+    op, bot, fan = user(OP, "op", "op_acct"), user(BOT, "Helper", "op_helper_bot", (OP, "op_acct")), user(FAN, "fan", "fan_acct")
+    orig = tweet("1900000000000000103", op, "status: @someone users")
+    rt = tweet("1900000000000000108", fan, "RT @op_acct: status: @someone users", retweeted_status_result={"result": orig})
+    page = timeline(tweet("1900000000000000100", op, "gm"), rt, tweet("1900000000000000201", bot, "bot post"))
 
     got = {t.id_str: t for t in parse_tweets(page)}
-    assert set(got) == {"2111140391059660800", "2111248185574482208", "2111221228124229701"}  # an RT's original only nested
-    assert got["2111140391059660800"].user.displayname == "galt"
-    assert got["2111248185574482208"].retweetedTweet.user.username == "0xgalt"
-    d = engine.tweet_dict(got["2111248185574482208"])
-    assert d["kind"] == "retweet" and d["retweeted"]["author"]["name"] == "galt"
+    assert set(got) == {"1900000000000000100", "1900000000000000108", "1900000000000000201"}  # an RT's original only nested
+    assert got["1900000000000000100"].user.displayname == "op"
+    assert got["1900000000000000108"].retweetedTweet.user.username == "op_acct"
+    d = engine.tweet_dict(got["1900000000000000108"])
+    assert d["kind"] == "retweet" and d["retweeted"]["author"]["name"] == "op"
     assert dumps == []
 
 
 def test_bot_profile_still_parses_to_the_bot_alone(dumps):
     # the operator exists only as the label's partial User: it stays unparseable, parse_user sees one user
-    rep = {"data": {"user": {"result": user(BOT, "Larpcheck", "Larpcheckbot", (OP, "0xgalt"))}}}
+    rep = {"data": {"user": {"result": user(BOT, "Helper", "op_helper_bot", (OP, "op_acct"))}}}
     u = parse_user(rep)
-    assert u is not None and u.username == "Larpcheckbot"
+    assert u is not None and u.username == "op_helper_bot"
     assert dumps == [("user", "KeyError('name')")]
 
 
@@ -77,11 +77,11 @@ def test_parse_dumps_are_capped_and_never_fail_the_read(monkeypatch):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(twpatch, "_write_dump", disk_full)
-    ok = tweet("2111140391059660801", user(FAN, "fan", "provecoinlaunch"), "still here")
-    gone = tweet("2111140391059660802", {"__typename": "UserUnavailable", "rest_id": "5"}, "author suspended")
+    ok = tweet("1900000000000000101", user(FAN, "fan", "fan_acct"), "still here")
+    gone = tweet("1900000000000000102", {"__typename": "UserUnavailable", "rest_id": "5"}, "author suspended")
     gone["legacy"]["user_id_str"] = "5"
     for _ in range(50):  # the tracker re-reads the same page every few seconds
-        assert [t.id_str for t in parse_tweets(timeline(gone, ok))] == ["2111140391059660801"]
+        assert [t.id_str for t in parse_tweets(timeline(gone, ok))] == ["1900000000000000101"]
     assert written == ["tweet"]  # one dump an hour for one kind of failure, and its OSError did not escape
     assert twpatch.failure_counts() == {"tweet KeyError: 'user 5 not found in response payload'": 50}
 

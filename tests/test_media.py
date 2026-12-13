@@ -10,7 +10,7 @@ import pytest
 
 from xcrawl import config, engine, legacy, media, poller, server, store
 
-P = "2120929211204665717"  # a post whose only media is a video thumb
+P = "1900000000000000717"  # a post whose only media is a video thumb
 PHOTO = "https://pbs.twimg.com/media/GaBc123.jpg"
 ORIG = "https://pbs.twimg.com/media/GaBc123?format=jpg&name=orig"
 THUMB = "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/Th.jpg"
@@ -263,15 +263,15 @@ async def test_a_photo_is_asked_at_its_original_size_and_its_stored_link_on_a_40
     assert (await store.media_rows(P))["0.jpg"]["status"] == "saved"
     calls.clear()
     monkeypatch.setattr(media, "fetch", fake_fetch(lambda u: media.Gone(403), calls))   # 403: no other size to try
-    await store.save_post(post("2120929211204665718", [photo()]))
-    assert await s.save("2120929211204665718") is None and calls == [ORIG]
-    assert (await store.media_rows("2120929211204665718"))["0.jpg"]["status"] == "gone"
+    await store.save_post(post("1900000000000000718", [photo()]))
+    assert await s.save("1900000000000000718") is None and calls == [ORIG]
+    assert (await store.media_rows("1900000000000000718"))["0.jpg"]["status"] == "gone"
     # a backfill's post is patched like any other, but not announced on the live stream
     monkeypatch.setattr(media, "fetch", fake_fetch(lambda u: b"jpg", calls))
-    await store.save_post(post("2120929211204665719", [photo()]))
+    await store.save_post(post("1900000000000000719", [photo()]))
     q = poller.hub.subscribe()
     try:
-        assert (await s.save("2120929211204665719", media.LOW))["media"][0]["local"] and q.empty()
+        assert (await s.save("1900000000000000719", media.LOW))["media"][0]["local"] and q.empty()
     finally:
         poller.hub.unsubscribe(q)
 
@@ -385,7 +385,7 @@ async def test_ingest_queues_new_posts_only_and_returns_before_any_download(db, 
     t = poller.Tracker()
     t.tracked_ids, t.added_at = {"42": "caller"}, {"42": 0}
     now = store.now_ms()
-    with_media, plain = post(P, [photo()], created_ms=now), post("2120929211204665718", created_ms=now)
+    with_media, plain = post(P, [photo()], created_ms=now), post("1900000000000000718", created_ms=now)
     s.start()
     try:
         await asyncio.sleep(0.05)                                      # the start-up re-queue: nothing yet
@@ -400,7 +400,7 @@ async def test_ingest_queues_new_posts_only_and_returns_before_any_download(db, 
                 break
             await asyncio.sleep(0.01)
         assert (await store.get_post(P))["media"][0]["local"] == f"/media/{P}/0.jpg"
-        assert calls == [ORIG] and await store.media_rows("2120929211204665718") == {}
+        assert calls == [ORIG] and await store.media_rows("1900000000000000718") == {}
     finally:
         await s.stop()
 
@@ -511,8 +511,8 @@ async def test_a_media_dir_that_is_a_link_to_another_disk_takes_and_serves_files
     outside.mkdir()
     (outside / "0.jpg").write_bytes(b"secret")
     (real / "18").mkdir()
-    link_dir(outside, real / "18" / "2120929211204665718")
-    assert media.file_path("2120929211204665718", "0.jpg") is None
+    link_dir(outside, real / "18" / "1900000000000000718")
+    assert media.file_path("1900000000000000718", "0.jpg") is None
     # the disk guard measures the link's target
     monkeypatch.setattr(config, "MEDIA_MIN_FREE_GB", 0)
     assert media.Saver().low_disk() is None

@@ -484,7 +484,7 @@ def test_read_only_no_burner_follows_or_changes_a_list_and_health_names_what_not
 
 
 def test_an_account_on_no_list_and_no_bell_is_read_directly_and_one_x_has_no_timeline_for_is_named(monkeypatch):
-    # 2026-11-24: read-only since 14:28 UTC; @furgexyz, added ten minutes before, was on no list and nothing read it
+    # 2026-11-24: read-only since 14:28 UTC; an account added ten minutes before was on no list and nothing read it
     monkeypatch.setattr(config, "TIMELINE_GONE_S", 6 * H)
     members = {"list-a": {"u1"}}
     asked, got = [], []

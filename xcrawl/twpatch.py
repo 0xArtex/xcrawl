@@ -3,8 +3,8 @@
   users   A bot's "Automated by @operator" label embeds the operator as a partial User: rest_id and a
           core with only screen_name. to_old_rep keys users by id and the last copy wins, so the
           partial replaced the operator's full profile and every post by the operator (or a retweet or
-          quote of one) in that response failed with KeyError 'name' and was dropped. On 2026-10-17 the
-          tracked @provecoinlaunch retweeted @0xgalt beside @Larpcheckbot ("Automated by @0xgalt") all
+          quote of one) in that response failed with KeyError 'name' and was dropped. On 2026-10-17 a
+          tracked account retweeted an operator beside that operator's bot ("Automated by @operator") all
           day: every list read failed for 23 hours. Upstream #341, fixed in e83bc13d after 0.20.1 and not
           released yet. A full copy now wins over a partial one; a partial-only user stays unparseable,
           as upstream keeps it, so a bot's profile lookup still parses to the bot alone.
