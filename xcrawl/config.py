@@ -51,6 +51,9 @@ LOSS_WINDOW_S = float(os.environ.get("XCRAWL_LOSS_WINDOW_H", "24")) * 3600
 SUSPECT_AFTER = int(os.environ.get("XCRAWL_SUSPECT_AFTER", "3"))
 SUSPECT_GAP_S = float(os.environ.get("XCRAWL_SUSPECT_GAP_S", "600"))
 SUSPECT_GAP_MAX_S = float(os.environ.get("XCRAWL_SUSPECT_GAP_MAX_H", "6")) * 3600
+# a burner's follow state (users/lookup, poller.py read_x_state) that failed to read is asked again after a minute, then
+# after twice the last wait, up to STATE_RETRY_MAX_S; one good read starts it over. It was asked every minute before
+STATE_RETRY_MAX_S = float(os.environ.get("XCRAWL_STATE_RETRY_MAX_S", "1800"))
 # a list add or remove is a write like a follow. A burner that was lost and is back only reads for RETURN_QUIET_H (no
 # list changes, no follows), and the whole pool makes one list change at a time, LIST_WRITE_GAP apart: on 2026-11-23
 # nine burners unlocked by hand were switched on 20 s apart, each added the members its list lacked, and X locked

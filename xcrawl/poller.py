@@ -148,6 +148,8 @@ class Burner:
         #                                        goes back to the start once no check was needed for SUSPECT_GAP_MAX_S
         self.x_state: dict[str, tuple[bool, bool]] = {}  # user_id -> (following, notifications), from X
         self.x_state_at = 0.0
+        self.state_gap = 0.0      # seconds between two failed reads of x_state (follow_worker); 0 = the last one worked
+        self.state_retry_at = 0.0
         self.skip: dict[str, float] = {}                 # user_id -> retry after (follow refused)
         self.list_skip: dict[str, float] = {}            # user_id -> retry after (list add/remove refused)
         self.follow_pause_until = 0.0
@@ -341,11 +343,23 @@ class Tracker:
 
     # ------------------------------------------------------------ follows
     async def read_x_state(self, b: Burner, ids: set[str]):
+        """Whom the burner follows, and with the bell on, from X: users/lookup, up to 100 ids a read.
+        X answers a read in which it finds none of the ids with 404 (17) "No user matches for specified terms". Those are
+        accounts X no longer has, which nobody follows, so the other reads still count. Until this was handled, such a
+        read threw the whole state away: a burner whose ids came to 101 asked the last one, an untracked account X had
+        deleted, on its own, failed every minute for days, and its bell and Following feeds (read only for a burner
+        known to follow someone) were never read. The ids are also split evenly, so no read is a lone straggler."""
         state = {}
         ids = sorted(ids)
-        for i in range(0, len(ids), 100):
-            _, j = await b.session.rest("GET", "1.1/users/lookup.json", name="lookup",
-                                        params={"user_id": ",".join(ids[i:i + 100]), "include_entities": "false"})
+        size = -(-len(ids) // -(-len(ids) // 100)) if ids else 100  # 101 ids = 51 + 50, not 100 + 1
+        for i in range(0, len(ids), size):
+            try:
+                _, j = await b.session.rest("GET", "1.1/users/lookup.json", name="lookup",
+                                            params={"user_id": ",".join(ids[i:i + size]), "include_entities": "false"})
+            except RuntimeError as e:
+                if "http 404" in str(e) and "'code': 17" in str(e):
+                    continue
+                raise
             for u in j if isinstance(j, list) else []:
                 state[u["id_str"]] = (bool(u.get("following")), bool(u.get("notifications")))
         b.x_state, b.x_state_at = state, time.time()
@@ -358,7 +372,16 @@ class Tracker:
                 want = self.wanted(b)
                 mine = await store.followed_by(b.username)  # everyone this burner ever followed through us
                 if time.time() - b.x_state_at > 600 or not b.x_state:
-                    await self.read_x_state(b, want | mine)
+                    if time.time() < b.state_retry_at:  # the last read failed: nothing is done on a state not read
+                        await asyncio.sleep(min(30, b.state_retry_at - time.time()))
+                        continue
+                    try:
+                        await self.read_x_state(b, want | mine)
+                    except Exception:
+                        b.state_gap = min(b.state_gap * 2 or 60.0, config.STATE_RETRY_MAX_S)
+                        b.state_retry_at = time.time() + b.state_gap
+                        raise
+                    b.state_gap = 0.0
                 now = time.time()
                 todo = [u for u in sorted(want) if b.x_state.get(u, (False, False)) != (True, True) and b.skip.get(u, 0) < now]
                 drop = [u for u in sorted(mine - want) if b.x_state.get(u, (False, False))[0]]

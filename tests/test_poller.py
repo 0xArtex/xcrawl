@@ -77,7 +77,85 @@ def burner(name):
     b.last_error, b.last_ok, b.last_error_at = None, 0.0, 0.0
     b.streak, b.checked_at, b.check_gap = 0, 0.0, config.SUSPECT_GAP_S
     b.quiet_until, b.list_skip = 0.0, {}
+    b.state_gap, b.state_retry_at = 0.0, 0.0
     return b
+
+
+class LookupSession(FakeSession):
+    """users/lookup as X answers it: the ids it finds, following with the bell on, and 404 (17) for a read in which it
+    finds none of them. `fail` makes every read answer what a suspended burner got instead."""
+
+    def __init__(self, gone=(), fail=False):
+        super().__init__()
+        self.gone, self.fail, self.asked = set(gone), fail, []
+
+    async def rest(self, method, path, params=None, **kw):
+        ids = params["user_id"].split(",")
+        self.asked.append((time.time(), len(ids)))
+        if self.fail:
+            return await super().rest(method, path)
+        found = [{"id_str": u, "following": True, "notifications": True} for u in ids if u not in self.gone]
+        if not found:
+            raise RuntimeError(f"{path} http 404: {{'errors': [{{'code': 17, 'message': 'No user matches for specified terms.'}}]}}")
+        return None, found
+
+
+def test_a_lookup_read_x_finds_nobody_in_leaves_those_accounts_unfollowed_and_keeps_the_rest():
+    t, a = poller.Tracker(), burner("a")
+    ids = {f"{i:03d}" for i in range(101)}
+
+    async def run():
+        # 101 ids are read as 51 + 50, so the last id is never asked on its own
+        a.session = LookupSession(gone={"100"})
+        await t.read_x_state(a, ids)
+        assert [n for _, n in a.session.asked] == [51, 50] and len(a.x_state) == 100 and "100" not in a.x_state
+        # a whole read of accounts X no longer has: the other read still counts
+        a.session = LookupSession(gone={f"{i:03d}" for i in range(51, 101)})
+        await t.read_x_state(a, ids)
+        assert len(a.x_state) == 51 and a.watching() == 51 and a.x_state_at > 0
+        # 200 ids are still two reads of 100
+        a.session = LookupSession()
+        await t.read_x_state(a, {f"{i:03d}" for i in range(200)})
+        assert [n for _, n in a.session.asked] == [100, 100]
+    asyncio.run(run())
+
+
+def test_a_follow_state_that_cannot_be_read_is_asked_again_after_a_wait_that_doubles(tmp_path, monkeypatch):
+    t, a, prof = suspect_setup(monkeypatch, "live")
+    t.tracked_ids = {"1": "someone"}
+    a.session = LookupSession(fail=True)
+    clock = [1000.0]
+    slept = []
+
+    async def sleep(s):
+        slept.append(s)
+        clock[0] += s
+        if len(a.session.asked) >= 8:
+            raise asyncio.CancelledError
+    monkeypatch.setattr(poller.time, "time", lambda: clock[0])
+    monkeypatch.setattr(poller.asyncio, "sleep", sleep)
+    monkeypatch.setattr(poller.random, "uniform", lambda lo, hi: 0)
+
+    async def run():
+        await store.open_db(str(tmp_path / "x.db"))
+        try:
+            await t.follow_worker(a)
+        except asyncio.CancelledError:
+            pass
+        at = [w for w, _ in a.session.asked]
+        assert [b - a_ for a_, b in zip(at, at[1:])] == [60, 120, 240, 480, 960, 1800, 1800]
+        assert "a" in t.burners and a.state_gap == 1800 and a.x_state == {}
+        # one good read starts the wait over
+        a.session = LookupSession()
+        a.state_retry_at = 0.0
+        a.session.asked = []
+        try:
+            await t.follow_worker(a)
+        except asyncio.CancelledError:
+            pass
+        assert a.state_gap == 0 and a.x_state == {"1": (True, True)}
+        await store.db.close()
+    asyncio.run(run())
 
 
 def test_a_retired_burner_stops_the_others_following_and_the_caps_pace_them_after(tmp_path, monkeypatch):
