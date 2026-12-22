@@ -1,10 +1,12 @@
 # How xcrawl works
 
-Every X account in the pool has one of three roles:
+Every X account in the pool has one of four roles:
 
 - **tracker**: a burner of the live tracker. It follows the tracked accounts with the bell on and keeps X lists of
   them, and its reads of those feeds are what turn a new post into an alert. Two per proxy by default.
 - **follows**: polls the following counters of the watched accounts for the following tracker (below).
+- **batch**: answers `GET /profiles/by_ids` and `/profiles/by_names` (100 profiles a request), beside the follows
+  accounts, and nothing else. Optional.
 - **lookup**: answers the API's reads (profiles, timelines, posts, searches), paced like a person. One per proxy by
   default.
 

@@ -101,7 +101,7 @@ How each lookup account paces the API's reads (`xcrawl/lookup.py`, `docs/HOW-IT-
 | `XCRAWL_FOLLOWS_SWEEP_S` | `3600` | seconds after which a watched account's Following page is read anyway |
 | `XCRAWL_FOLLOWS_PAGE` | `100` | size asked of a Following page |
 | `XCRAWL_FOLLOWS_ON_BURNERS` | `0` | `1` lends the live tracker's burners to it while there is no `follows` account |
-| `XCRAWL_BY_IDS_GAP_S` | `15` | least seconds between two `GET /profiles/by_ids` or `/profiles/by_names` reads, which go through the `follows` accounts too |
+| `XCRAWL_BY_IDS_GAP_S` | `15` | least seconds between two `GET /profiles/by_ids` or `/profiles/by_names` reads, which go through the `follows` and `batch` accounts |
 
 ## Saved media
 

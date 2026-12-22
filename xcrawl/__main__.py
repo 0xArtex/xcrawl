@@ -1,12 +1,13 @@
 """python -m xcrawl <command>
 
-  import <accounts.txt> <proxies> [--role lookup|tracker|follows] [--per-ip N]
+  import <accounts.txt> <proxies> [--role lookup|tracker|follows|batch] [--per-ip N]
                                         add accounts (proxies: list or provider CSV) to the pool. --role lookup
                                         (the default) only reads profiles, timelines and posts; tracker is a burner
-                                        of the live tracker; follows polls the following tracker's watch list.
+                                        of the live tracker; follows polls the following tracker's watch list;
+                                        batch answers the owner's 100-profile reads only.
                                         --per-ip: accounts per proxy, counting the ones already on it (default 1
                                         for lookup, 2 for the trackers)
-  role <lookup|tracker|follows> <username...>
+  role <lookup|tracker|follows|batch> <username...>
                                         move accounts between the roles
   check [username...]                   log in as each account (default: all) through its own proxy, report who is alive
   pool                                  pool summary
@@ -25,6 +26,8 @@ import sys
 
 from . import config  # noqa: F401 -- sets the twscrape environment before anything imports it
 from .accounts import pair, parse_account, read_lines, read_proxies, redact
+
+ROLES = ("lookup", "tracker", "follows", "batch")
 
 
 async def cmd_import(acc_path: str, proxy_path: str, role: str = "lookup", per_ip: int | None = None):
@@ -205,11 +208,11 @@ def main():
     if cmd == "import" and len(args) >= 2:
         opt = dict(zip(args[2::2], args[3::2]))
         role = opt.get("--role", "lookup")
-        if role not in ("lookup", "tracker", "follows") or set(opt) - {"--role", "--per-ip"}:
+        if role not in ROLES or set(opt) - {"--role", "--per-ip"}:
             print(__doc__)
             sys.exit(1)
         asyncio.run(closing(cmd_import(args[0], args[1], role, int(opt["--per-ip"]) if "--per-ip" in opt else None)))
-    elif cmd == "role" and len(args) >= 2 and args[0] in ("lookup", "tracker", "follows"):
+    elif cmd == "role" and len(args) >= 2 and args[0] in ROLES:
         asyncio.run(closing(cmd_role(args[0], args[1:])))
     elif cmd == "check":
         asyncio.run(cmd_check(args))

@@ -126,7 +126,7 @@ FOLLOWS_MIN_TICK_S = float(os.environ.get("XCRAWL_FOLLOWS_MIN_TICK_S", "1"))
 FOLLOWS_SWEEP_S = int(os.environ.get("XCRAWL_FOLLOWS_SWEEP_S", "3600"))
 FOLLOWS_PAGE = int(os.environ.get("XCRAWL_FOLLOWS_PAGE", "100"))
 FOLLOWS_ON_BURNERS = os.environ.get("XCRAWL_FOLLOWS_ON_BURNERS", "0") == "1"
-# GET /profiles/by_ids reads through the follows accounts: least seconds between two of its reads, whoever asks, so a
+# GET /profiles/by_ids reads through the follows and batch accounts: least seconds between two of its reads, whoever asks, so a
 # sweep of thousands of profiles stays a trickle beside the tracker's own reads
 BY_IDS_GAP_S = float(os.environ.get("XCRAWL_BY_IDS_GAP_S", "15"))
 # behind nginx: the client address comes from X-Forwarded-For when the proxy is one of these (uvicorn forwarded_allow_ips)

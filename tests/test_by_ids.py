@@ -1,16 +1,17 @@
 """GET /profiles/by_ids: many profiles in one read, through the follows accounts, spaced."""
 import asyncio
+from types import SimpleNamespace
 
 import httpx
 
-from xcrawl import config, engine, keys, lookup, server
+from xcrawl import config, engine, follows, keys, lookup, server, store
 
 
 def call(monkeypatch, paths, gap=0.0, answer=None):
     seen, naps = [], []
 
     async def users_by_ids(ids):
-        seen.append((list(ids), lookup.FOLLOWS.get(), lookup.TRACKER.get()))
+        seen.append((list(ids), lookup.FOLLOWS.get() and lookup.BATCH.get(), lookup.TRACKER.get()))
         if answer:
             raise answer
         return [{"id": i, "status": "live", "profile": {"id": i, "handle": f"u{i}", "posts": 5, "_tw": {"id": i}}} if i != "9"
@@ -39,7 +40,7 @@ def test_one_read_through_the_follows_accounts_answers_every_id(monkeypatch):
     assert seen == [(["12", "9", "34"], True, False)], "one read, a repeated id once, in the follows lane"
     assert [(u["id"], u["status"]) for u in r.json()["users"]] == [("12", "live"), ("9", "unknown"), ("34", "live")]
     assert r.json()["users"][0]["profile"] == {"id": "12", "handle": "u12", "posts": 5}
-    assert lookup.FOLLOWS.get() is False, "the lane is the request's own"
+    assert (lookup.FOLLOWS.get(), lookup.BATCH.get()) == (False, False), "the lane is the request's own"
 
 
 def test_two_reads_are_spaced_and_bad_lists_read_nothing(monkeypatch):
@@ -98,6 +99,35 @@ def test_users_by_names_reads_each_position(monkeypatch):
 def test_the_by_names_read_is_one_of_the_pools_own_queues():
     # a queue missing there would be served by any login at all, a lookup one or a burner included
     assert engine.OP_UsersByScreenNames.split("/")[1] in lookup.LOOKUP_QUEUES
+
+
+def test_a_batch_account_answers_the_batch_reads_and_nothing_else(tmp_path):
+    active = ["b1", "l1", "f1", "new1"]
+
+    async def names(*lanes):
+        for lane in lanes:
+            lane.set(True)
+        return await lookup.lookup_names(active)
+
+    async def run():
+        await store.open_db(str(tmp_path / "x.db"))
+        for name, role in (("l1", "lookup"), ("f1", "follows"), ("new1", "batch")):
+            await store.set_role(name, role)
+        assert await asyncio.create_task(names(lookup.FOLLOWS, lookup.BATCH)) == ["f1", "new1"]
+        assert await asyncio.create_task(names(lookup.FOLLOWS)) == ["f1"], "the following tracker never uses it"
+        assert await asyncio.create_task(names(lookup.TRACKER)) == ["b1"], "it is no burner"
+        assert await lookup.lookup_names(active) == ["l1"], "an API lookup never uses it"
+        assert await follows.tracker.account_names() == ["f1"]
+        await store.db.close()
+
+    class Pool:
+        async def get_all(self):
+            return [SimpleNamespace(username=u, active=True) for u in active]
+    real, engine.api = engine.api, SimpleNamespace(pool=Pool())
+    try:
+        asyncio.run(run())
+    finally:
+        engine.api = real
 
 
 def test_no_free_follows_account_is_a_503(monkeypatch):

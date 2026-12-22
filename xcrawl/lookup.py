@@ -23,6 +23,8 @@ the rest sit idle is the pattern X bans. Here every account keeps a human day of
   follows the following tracker's reads (follows.py, FOLLOWS set) go to the accounts in role "follows" the way the
           tracker's go to its burners: any free one, unpaced, never a lookup account. With no such account they go
           nowhere, unless XCRAWL_FOLLOWS_ON_BURNERS=1 lends them the burners.
+  batch   an account in role "batch" answers GET /profiles/by_ids and /profiles/by_names only (BATCH set), beside the
+          follows accounts: any free one at random. The following tracker and the API's lookups never use it.
 
 A lookup that finds no account free waits up to 20 s (twscrape's wait_timeout), then fails as a 503 whose
 Retry-After says when the next account frees up. It is never answered as "not found" or "no posts".
@@ -51,6 +53,8 @@ LOOKUP_QUEUES = {"UserByScreenName", "UserByRestId", "UsersByRestIds", "UsersByS
 TRACKER = contextvars.ContextVar("xcrawl_tracker_read", default=False)
 # set by the following tracker's task (follows.py): its reads go to the follows accounts, unpaced
 FOLLOWS = contextvars.ContextVar("xcrawl_follows_read", default=False)
+# set beside FOLLOWS by the owner's batch profile reads (server._batch): the batch accounts may answer too
+BATCH = contextvars.ContextVar("xcrawl_batch_read", default=False)
 # the API client a read is for (keys.py): its id, charged per request to X; True when it is an agent key
 CLIENT = contextvars.ContextVar("xcrawl_api_client_id", default=None)
 AGENT = contextvars.ContextVar("xcrawl_agent_read", default=False)
@@ -149,7 +153,7 @@ async def lookup_names(active: list[str]) -> list[str]:
     if TRACKER.get():
         return [u for u in active if roles.get(u, "tracker") == "tracker"]
     if FOLLOWS.get():
-        own = [u for u in active if roles.get(u) == "follows"]
+        own = [u for u in active if roles.get(u) == "follows" or (BATCH.get() and roles.get(u) == "batch")]
         if own or not config.FOLLOWS_ON_BURNERS:
             return own
         return [u for u in active if roles.get(u, "tracker") == "tracker"]

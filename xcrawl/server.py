@@ -108,6 +108,7 @@ async def _batch(read, want: list[str]) -> dict:
     if len(want) > config.BATCH_MAX:
         raise HTTPException(400, f"at most {config.BATCH_MAX} a call")
     lookup.FOLLOWS.set(True)  # this request's own context: nothing else reads through it
+    lookup.BATCH.set(True)
     async with _by_ids["lock"]:
         wait = _by_ids["at"] + config.BY_IDS_GAP_S - time.monotonic()
         if _by_ids["at"] and wait > 0:
@@ -124,8 +125,8 @@ async def _batch(read, want: list[str]) -> dict:
 
 @app.get("/profiles/by_ids", dependencies=ADMIN)
 async def profiles_by_ids(ids: str = Query(..., pattern=r"^\d{1,20}(,\d{1,20})*$")):
-    """Up to BATCH_MAX accounts in ONE read, the request the following tracker makes, through the follows accounts and
-    never a lookup account. Every id is answered, in the order asked: {id, status, profile}; status "unknown" is an id X
+    """Up to BATCH_MAX accounts in ONE read, the request the following tracker makes, through the follows and batch
+    accounts and never a lookup account. Every id is answered, in the order asked: {id, status, profile}; status "unknown" is an id X
     left empty. One read at a time, BY_IDS_GAP_S apart: a caller that comes sooner waits."""
     return await _batch(engine.users_by_ids, list(dict.fromkeys(ids.split(","))))
 
