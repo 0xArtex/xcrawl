@@ -171,6 +171,7 @@ Richer than the compatible ones where it matters, and with contract-address dete
 | Path | What | Reads |
 |---|---|---|
 | `GET /profile/{handle}?fresh=1` | `{"status": live \| protected \| suspended \| unavailable \| not_found, "profile": {id, handle, name, bio, avatar, banner, followers, following, posts, listed, created_at, verified, blue, protected, location, links, pinned_ids}, "cached"}` | 1, cached 6 h |
+| `GET /profiles/by_ids?ids=` (owner or admin key) | up to 100 ids, comma-separated: `{"fetched_at", "users": [{"id", "status", "profile"}]}` in the order asked, every id answered (`unknown`: X left it empty). Reads through the `follows` accounts, never a lookup account; one read at a time, `XCRAWL_BY_IDS_GAP_S` apart, a caller that comes sooner waits | 1 for all of them |
 | `GET /user/{handle}/tweets?limit=20&replies=0` | posts, each with `kind` (post, reply, quote, retweet), `metrics`, `media`, `links`, `detect: {cas, tickers, has_ca, has_ticker}` | 1 per 20-40 |
 | `GET /user/{handle}/last?uid=<id>` | the newest own post (no retweets or replies), or `null`; with `uid` one read | 1 (2 without uid) |
 | `GET /tweet/{id}` | one post, 404 when deleted | 1 |

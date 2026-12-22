@@ -101,6 +101,32 @@ async def profile(handle: str, fresh: bool = False):
     return await engine.cached_profile(handle, fresh)
 
 
+_by_ids = {"lock": asyncio.Lock(), "at": 0.0}  # one read at a time, BY_IDS_GAP_S apart
+
+
+@app.get("/profiles/by_ids", dependencies=ADMIN)
+async def profiles_by_ids(ids: str = Query(..., pattern=r"^\d{1,20}(,\d{1,20})*$")):
+    """Up to BATCH_MAX accounts in ONE read, the request the following tracker makes, through the follows accounts and
+    never a lookup account. Every id is answered, in the order asked: {id, status, profile}; status "unknown" is an id X
+    left empty. One read at a time, BY_IDS_GAP_S apart: a caller that comes sooner waits."""
+    want = list(dict.fromkeys(ids.split(",")))
+    if len(want) > config.BATCH_MAX:
+        raise HTTPException(400, f"at most {config.BATCH_MAX} ids a call")
+    lookup.FOLLOWS.set(True)  # this request's own context: nothing else reads through it
+    async with _by_ids["lock"]:
+        wait = _by_ids["at"] + config.BY_IDS_GAP_S - time.monotonic()
+        if _by_ids["at"] and wait > 0:
+            await asyncio.sleep(wait)
+        try:
+            found = await engine.users_by_ids(want)
+        finally:
+            _by_ids["at"] = time.monotonic()
+    for u in found:
+        if u["profile"]:
+            u["profile"].pop("_tw", None)
+    return {"fetched_at": store.now_ms(), "users": found}
+
+
 async def _uid(handle: str) -> str:
     p = await engine.cached_profile(handle)
     if not p["profile"]:
