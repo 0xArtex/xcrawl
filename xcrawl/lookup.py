@@ -42,7 +42,7 @@ from twscrape.db import fetchall
 from . import config, store
 
 # the twscrape queues engine.py reads through; anything else keeps twscrape's own choice
-LOOKUP_QUEUES = {"UserByScreenName", "UserByRestId", "UsersByRestIds", "UserTweets", "UserTweetsAndReplies", "TweetDetail", "SearchTimeline",
+LOOKUP_QUEUES = {"UserByScreenName", "UserByRestId", "UsersByRestIds", "UsersByScreenNames", "UserTweets", "UserTweetsAndReplies", "TweetDetail", "SearchTimeline",
                  # the twitterapi.io-compatible routes (twapi.py); the tracker reads lists through its own clients, not these
                  "Followers", "Following", "BlueVerifiedFollowers", "UserCreatorSubscriptions", "Retweeters", "UserMedia",
                  "ListLatestTweetsTimeline", "ListMembers", "GenericTimelineById", "AboutAccountQuery", "CommunityQuery",

@@ -51,6 +51,55 @@ def test_two_reads_are_spaced_and_bad_lists_read_nothing(monkeypatch):
     assert [r.status_code for r in rs] == [422, 422, 400] and seen == []
 
 
+def test_by_names_shares_the_lane_and_the_spacing(monkeypatch):
+    asked = []
+
+    async def users_by_names(names):
+        asked.append((list(names), lookup.FOLLOWS.get()))
+        return [{"handle": n, "status": "live", "profile": {"id": "1", "handle": n, "_tw": {}}} for n in names]
+    monkeypatch.setattr(engine, "users_by_names", users_by_names)
+    rs, _, naps = call(monkeypatch, ["/profiles/by_ids?ids=1", "/profiles/by_names?names=Jack,jack,X", "/profiles/by_names?names=bad-name",
+                                     "/profiles/by_names?names=" + ",".join(f"u{i}" for i in range(config.BATCH_MAX + 1))], gap=15)
+    assert [r.status_code for r in rs] == [200, 200, 422, 400]
+    assert asked == [(["jack", "x"], True)] and len(naps) == 1
+    assert rs[1].json()["users"][0] == {"handle": "jack", "status": "live", "profile": {"id": "1", "handle": "jack"}}
+
+
+def test_users_by_names_reads_each_position(monkeypatch):
+    def user(i, name, **legacy):
+        return {"result": {"__typename": "User", "rest_id": i, "id": i, "is_blue_verified": False, "core": {"screen_name": name, "name": name, "created_at": "Tue Mar 21 20:50:14 +0000 2006"},
+                           "legacy": {"screen_name": name, "name": name, "created_at": "Tue Mar 21 20:50:14 +0000 2006", "description": "", "statuses_count": 7, "followers_count": 3, "friends_count": 1,
+                                      "favourites_count": 0, "listed_count": 0, "media_count": 0, "location": "", "profile_image_url_https": "https://pbs.twimg.com/a.png", "entities": {"description": {"urls": []}}, **legacy}}}
+    users = [user("12", "Jack"), {}, None, {"result": {"__typename": "UserUnavailable", "reason": "Suspended", "message": "User is suspended"}}, user("13", "other")]
+    calls = []
+
+    class Rep:
+        def json(self):
+            return {"data": {"users": users}}
+
+    class FakeApi:
+        async def _gql_item(self, op, kv, ft=None):
+            calls.append((op, kv))
+            return Rep()
+    monkeypatch.setattr(engine, "api", FakeApi())
+    names = ["jack", "gone", "gone2", "banned", "swapped"]
+    out = asyncio.run(engine.users_by_names(names))
+    assert calls == [(engine.OP_UsersByScreenNames, {"screen_names": names})]
+    assert [(o["handle"], o["status"]) for o in out] == [("jack", "live"), ("gone", "not_found"), ("gone2", "not_found"), ("banned", "suspended"), ("swapped", "unknown")]
+    assert out[0]["profile"]["id"] == "12" and out[0]["profile"]["posts"] == 7 and all(o["profile"] is None for o in out[1:])
+    users.pop()  # a short answer cannot be matched to the handles: no answer at all, never "not found"
+    try:
+        asyncio.run(engine.users_by_names(names))
+        raise AssertionError("a short answer was taken")
+    except engine.Unavailable:
+        pass
+
+
+def test_the_by_names_read_is_one_of_the_pools_own_queues():
+    # a queue missing there would be served by any login at all, a lookup one or a burner included
+    assert engine.OP_UsersByScreenNames.split("/")[1] in lookup.LOOKUP_QUEUES
+
+
 def test_no_free_follows_account_is_a_503(monkeypatch):
     (r,), _, _ = call(monkeypatch, ["/profiles/by_ids?ids=1"], answer=engine.Unavailable("no pool account answered"))
     assert r.status_code == 503 and int(r.headers["retry-after"]) >= 5
